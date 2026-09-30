@@ -1,0 +1,38 @@
+Kartikey Sharma
++918109927518 | kartikey7518@gmail.com | github.com/Kartikey349
+Objective
+Full Stack Developer skilled in modern web technologies, currently learning AI/ML and building real-world
+applications.
+Education
+Sagar Institute of Research and Techology 2022 – 26 CGPA: 7.48
+Bachlor of Technology in Computer Science and Business System Bhopal, Madhya Pradesh
+Maharishi Vidya Mandir 2022 Percentage: 81.2
+Senior Secondary (XII), Science Rewa, Madhya Pradesh
+Maharishi Vidya Mandir 2020 Percentage: 82.8
+Secondary (X) Rewa, Madhya Pradesh
+Projects
+DevTinder | ReactJs, MongoDB, Express, TailwindCSS, DaisyUI, JWT, Redux, Socket.io July 2025 – Aug 2025
+• Project Link: https://dev-tinder-frontend-zeta.vercel.app/
+• Built a responsive developer networking platform using MERN stack and DaisyUI for modern UI components.
+• Implemented JWT authentication with password hashing for secure user login and signup.
+• Added profile creation & editing with bio, skills, and profile picture upload support.
+• Designed matchmaking system to suggest developers based on skills and interests.
+• Integrated real-time messaging using WebSockets, including online/offine tracking.
+Second Brain | TypeScript, ReactJs, TailwindCSS, Redux, Express, JWT, MongoDB Aug 2025 – Aug 2025
+• Project Link: https://second-brain-eta-five.vercel.app/
+• Developed a TypeScript-based MERN application to act as a user’s “second memory” for storing and retrieving
+knowledge.
+• Implemented category-wise organization and secure sharing of memories with others in read-only mode.
+NetflixGPT | ReactJs, TailwindCSS,Firebase Auth, Redux, OpenAI GPT API, TMDB API July 2025 – July 2025
+• Project Link: https://netflix-gpt-kappa-beryl.vercel.app/
+• Developed a Netflix-style movie platform using React & Tailwind CSS.
+• Integrated Firebase Authentication for secure login/signup.
+• Fetched real-time movie data from TMDB API.
+• Added AI-powered recommendations using OpenAI GPT API.
+Technical Skills
+Languages: JavaScript, C++, TypeScript, SQL, Bash, Python, Rust
+Frameworks/Libraries: React, TailwindCSS, Express, Mongoose, Redux, Socket.io, JWT
+Databases: Postgre, MongoDB, Redis
+Developer Tools: Git, GitHub, VS Code, Postman, Firebase
+Machine Learning (Basics): NumPy, Pandas, Scikit-learn
+Deep Learning (Exposure): PyTorch (basic), Neural Networks fundamentals
