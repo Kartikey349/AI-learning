@@ -1,7 +1,7 @@
 import os
 from dotenv import load_dotenv
 from groq import Groq
-import numpy
+import numpy as np
 from sentence_transformers import SentenceTransformer,CrossEncoder
 
 load_dotenv()
@@ -15,7 +15,7 @@ client = Groq(api_key= groq_api_key)
 
 model = "openai/gpt-oss-120b"
 
-# embed_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+embed_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 
 # s1 = "24 days paid leave"
 # s2 = "24 days study"
@@ -25,7 +25,7 @@ model = "openai/gpt-oss-120b"
 # similarities = embed_model.similarity(v1,v2)
 # print(similarities)
 
-embed_model = model = CrossEncoder("cross-encoder/stsb-distilroberta-base")
+# embed_model = model = CrossEncoder("cross-encoder/stsb-distilroberta-base")
 
 query = "A man is eating pasta."
 
@@ -40,7 +40,24 @@ corpus = [
     "I am a gay",
     "A cheetah is running behind its prey.",
 ]
-ranks = embed_model.rank(query,corpus)
-for rank in ranks:
-    print(f"{rank['score']} - {corpus[rank['corpus_id']]}")
 
+v2 = embed_model.encode(corpus)
+
+def retrieve(query):
+    v1 = embed_model.encode(query)
+
+    similarity = np.dot(v2, v1)
+    top_indices = np.argsort(similarity)[::-1][:2]
+    result = []
+    for index in top_indices:
+        result.append({
+            "document": corpus[index],
+            "score": float(similarity[index])
+        })
+    print(result)
+    
+# ranks = embed_model.rank(query,corpus)
+# for rank in ranks:
+#     print(f"{rank['score']} - {corpus[rank['corpus_id']]}")
+
+retrieve(query)
