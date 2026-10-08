@@ -4,7 +4,6 @@ from groq import Groq
 from pathlib import Path
 from fastapi import FastAPI
 load_dotenv()
-import json
 
 app = FastAPI()
 
@@ -44,6 +43,7 @@ system_prompt = f"""
     4. classify categories by heading inside resume.
     6. only give answers to those questions which are related to resume
     7. in case of not mentioned resume related things reply not mentioned in resume
+    8. Give HR related answer when asked
 
     NOTE: In case of out of domain question just, reply not in my domain.
 
