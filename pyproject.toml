@@ -9,5 +9,6 @@ dev = [
     "python-docx>=1.2.0",
     "python-dotenv>=1.2.3",
     "sentence-transformers>=6.1.0",
+    "tavily-python>=0.8.5",
     "uvicorn>=0.54.0",
 ]
