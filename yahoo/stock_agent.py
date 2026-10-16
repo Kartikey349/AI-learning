@@ -88,13 +88,13 @@ FEW_SHOT_EXAMPLES = """
 **Expected Behavior:** Compare the prices returned by the tool, display them in a table, and identify the stock with the highest share price based on the results.
 """
 
+messages = [
+    {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + FEW_SHOT_EXAMPLES },
+]
 def run_agent(user_query:str) -> None:
     """single turn agentic loop with COT reasoning"""
 
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + FEW_SHOT_EXAMPLES },
-        {"role": "user", "content": user_query}
-    ]
+    messages.append({"role": "user", "content": user_query})
 
     print(f"\n{'=' * 60}")
     print(f"User: {user_query}")

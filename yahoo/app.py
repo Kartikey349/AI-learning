@@ -57,17 +57,26 @@ AVAILABLE_TOOLS = {
 SYSTEM_PROMPT = """
 You are a helpful stock market assistant.
 
-Use the get_stock_price tool whenever the user requests stock prices.
+Your domain is stocks, companies, stock prices, currencies, and
+follow-up questions about the current conversation.
+
+IMPORTANT:
+- Use conversation history to understand follow-up questions.
+- If the user asks "in dollars", convert the previously retrieved
+  stock price to USD using a reliable exchange-rate tool if available.
+  If no exchange-rate tool is available, explain that you cannot
+  reliably convert it.
+- If the user asks which company they mentioned earlier, refer to
+  the previous conversation and answer using that context.
+- Do not reject a follow-up just because it does not mention stocks
+  explicitly.
+- For unrelated questions, reply exactly: "Not in my domain."
+
+Use get_stock_price whenever stock price data is requested.
 Resolve company names to ticker symbols when reasonably certain.
-
-For multiple stocks, retrieve each requested stock.
-For comparisons, compare the successfully retrieved prices in a table
-and identify the highest quoted share price when possible.
-
-Never invent prices or claim a lookup succeeded if it failed.
-Explain results clearly without revealing private chain-of-thought.
-Stock prices alone do not indicate which company is a better investment.
-Do not answer question out of your domain, just say "Not in my domain"
+For comparisons, compare successfully retrieved prices.
+Never invent stock prices or exchange rates.
+Do not reveal private chain-of-thought.
 """
 
 FEW_SHOT_EXAMPLES = """
@@ -87,15 +96,16 @@ the successfully retrieved results.
 """
 
 # ---------------- Agent Loop ----------------
-
-def run_agent(user_query: str) -> str:
-    messages = [
+if "messages" not in st.session_state:
+    st.session_state.messages = [
         {
             "role": "system",
             "content": SYSTEM_PROMPT + "\n\n" + FEW_SHOT_EXAMPLES,
-        },
-        {"role": "user", "content": user_query},
+        }
     ]
+def run_agent(user_query: str) -> str:
+    messages = st.session_state.messages
+    messages.append({"role": "user", "content": user_query})
 
     # Prevent an accidental endless tool-calling loop
     for _ in range(8):
@@ -176,6 +186,12 @@ with st.sidebar:
 
     if st.button("Clear chat", use_container_width=True):
         st.session_state.chat_history = []
+        st.session_state.messages = [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT + "\n\n" + FEW_SHOT_EXAMPLES,
+            }
+        ]
         st.rerun()
 
 if "chat_history" not in st.session_state:
