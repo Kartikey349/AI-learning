@@ -20,3 +20,8 @@ dev = [
     "tavily-python>=0.8.5",
     "uvicorn>=0.54.0",
 ]
+
+[tool.uv.workspace]
+members = [
+    "jinja",
+]
