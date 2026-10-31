@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 
 workspace = Path(__file__).resolve().parent
 
@@ -88,6 +89,44 @@ def delete_file(path: str) -> dict:
     }
 
 
+def run_command(command: str):
+    """Run an approved terminal command inside the workspace."""
+
+    allowed_commands = {
+        "python",
+        "python -m pip",
+        "pip",
+        "npm",
+        "node",
+        "pytest",
+        "git",
+        "mkdir",
+    }
+
+    command_name = command.strip().split()[0]
+
+    if command_name not in allowed_commands:
+        raise PermissionError("Command is not allowed")
+    
+    result = subprocess.run(
+        command,
+        cwd=workspace,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        shell=True,
+    )
+
+    return {
+        "success": result.returncode == 0,
+        "returncode": result.returncode,
+        "stdout": result.stdout[:10000],
+        "stderr": result.stderr[:10000],
+    }
+
+    
+
+
 
 AVAILABLE_TOOLS = {
     "create_file": create_file,
@@ -96,6 +135,7 @@ AVAILABLE_TOOLS = {
     "read_file": read_file,
     "edit_file": edit_file,
     "delete_file": delete_file,
+    "run_command": run_command
 }
 
 
@@ -261,6 +301,31 @@ TOOLS_DEFINITION = [
             "additionalProperties": False,
         },
     },
+},
+{
+    "type": "function",
+    "function": {
+        "name": "run_command",
+        "description": (
+            "Run an approved terminal command inside the project workspace. "
+            "Use it to execute programs, run tests, create directories, "
+            "initialize projects, and install dependencies when permitted. "
+            "Inspect the command and its risks before execution."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": (
+                        "The terminal command to execute in the workspace."
+                    )
+                }
+            },
+            "required": ["command"],
+            "additionalProperties": False
+        }
+    }
 }
 
 ]
