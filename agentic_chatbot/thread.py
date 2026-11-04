@@ -6,6 +6,33 @@ import uuid
 
 st.title("Agentic Chatbot")
 
+st.markdown("""
+<style>
+
+/* Sidebar conversation buttons */
+section[data-testid="stSidebar"] div.stButton > button {
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 14px;
+    transition: background-color 0.2s ease;
+}
+
+/* New chat icon button */
+section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] 
+div.stButton > button {
+    border-radius: 8px;
+}
+
+/* Sidebar spacing */
+section[data-testid="stSidebar"] {
+    padding-top: 1rem;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
 def generate_thread_id():
     return str(uuid.uuid4())
 
@@ -60,48 +87,63 @@ if "thread_id" not in st.session_state:
 if "chat_threads" not in st.session_state:
     st.session_state["chat_threads"] = get_all_threads()
 
-#Sidebar threading feature
-st.sidebar.title("My Conversations")
+# ---------------- SIDEBAR ----------------
 
-#button to start new convo
-if st.sidebar.button("create New Chat"):
-    #reset the current chat and create a new thread
-    reset_chat()
+with st.sidebar:
 
-    #Rerun the streamlit app to update the interface
-    st.rerun()
+    # Header: My Conversations + New Chat icon
+    col1, col2 = st.columns([5, 1])
 
-for thread_id in st.session_state["chat_threads"][::-1]:
-    if st.sidebar.button(
-        chat_title(thread_id),
-        key=thread_id
-    ):
-        st.session_state["thread_id"] = thread_id
+    with col1:
+        st.markdown("### My Conversations")
 
-        messages = load_conversation(thread_id)
+    with col2:
+        if st.button("✎", help="Create New Chat", key="new_chat"):
+            reset_chat()
+            st.rerun()
 
-        temp_messages = []
+    st.divider()
 
-        for message in messages:
-            if isinstance(message, HumanMessage):
-                role = "user"
+    # Conversation list
+    for thread_id in reversed(st.session_state["chat_threads"]):
 
-            elif isinstance(message, AIMessage):
-                role = "assistant"
-            else:
-                continue
+        title = chat_title(thread_id)
 
-            #converts the langchain message to dictionary
-            temp_messages.append({
-                "role": role,
-                "content": message.content
-            })
+        # Highlight active conversation
+        is_active = thread_id == st.session_state["thread_id"]
 
-        #replace the current UI history with selected convo
-        st.session_state["message_history"] =  temp_messages
+        if st.button(
+            title,
+            key=f"thread_{thread_id}",
+            use_container_width=True,
+            type="primary" if is_active else "secondary"
+        ):
 
-        # Rerun the application to display the loaded messages
-        st.rerun()
+            st.session_state["thread_id"] = thread_id
+
+            messages = load_conversation(thread_id)
+
+            temp_messages = []
+
+            for message in messages:
+
+                if isinstance(message, HumanMessage):
+                    role = "user"
+
+                elif isinstance(message, AIMessage):
+                    role = "assistant"
+
+                else:
+                    continue
+
+                temp_messages.append({
+                    "role": role,
+                    "content": message.content
+                })
+
+            st.session_state["message_history"] = temp_messages
+
+            st.rerun()
 
 
             
