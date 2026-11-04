@@ -4,7 +4,8 @@ from langchain_groq import ChatGroq
 from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
 from dotenv import load_dotenv
 import os
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+import sqlite3
 
 load_dotenv()
 
@@ -31,7 +32,8 @@ def chat_node(state:ChatState):
     return {"messages": [response]}
 
 
-checkpoint = MemorySaver()
+conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
+checkpoint = SqliteSaver(conn)
 
 graph = StateGraph(ChatState)
 
@@ -64,3 +66,9 @@ chatbot = graph.compile(checkpointer=checkpoint)
 #     )
 #     print("AI: ", result["messages"][-1].content)
 
+def get_all_threads():
+    all_threads = set()
+    for ckpt in checkpoint.list(None):
+        all_threads.add(ckpt.config["configurable"]["thread_id"])
+
+    return list(all_threads)
