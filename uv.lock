@@ -25,6 +25,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "langgraph-checkpoint" },
     { name = "langgraph-checkpoint-sqlite" },
+    { name = "langsmith" },
     { name = "streamlit" },
 ]
 
@@ -48,6 +49,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.2.14" },
     { name = "langgraph-checkpoint", specifier = ">=4.3.1,<5.0.0" },
     { name = "langgraph-checkpoint-sqlite", specifier = ">=3.1.3" },
+    { name = "langsmith", specifier = ">=0.14.7" },
     { name = "streamlit", specifier = ">=1.66.1" },
 ]
 

@@ -167,6 +167,11 @@ if user_input:
     config = {
         "configurable": {
             "thread_id": st.session_state["thread_id"]
+        },
+        "run_name": "agentic-chatbot",
+        "tags": ["streamlit", "chatbot"],
+        "metadata": {
+            "source": "streamlit"
         }
     }
 
