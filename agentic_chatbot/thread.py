@@ -1,82 +1,272 @@
-from agentic_chatbot_backend import chatbot
-from agentic_chatbot_backend import get_all_threads
-from langchain_core.messages import HumanMessage, AIMessage
+
+from agentic_chatbot_backend import (
+    chatbot,
+    get_all_threads,
+    delete_thread
+)
+
+from langchain_core.messages import (
+    HumanMessage,
+    AIMessage,
+    AIMessageChunk,
+    ToolMessage
+)
+
 import streamlit as st
 import uuid
 
+
+# --------------------------------------------------
+# PAGE CONFIG
+# --------------------------------------------------
+
+st.set_page_config(
+    page_title="Agentic Chatbot",
+    page_icon="🤖",
+    layout="wide"
+)
+
 st.title("Agentic Chatbot")
 
+
+# --------------------------------------------------
+# CUSTOM CSS
+# --------------------------------------------------
+
 st.markdown("""
-<style>
+    <style>
 
-/* Sidebar conversation buttons */
-section[data-testid="stSidebar"] div.stButton > button {
-    border: none;
-    border-radius: 8px;
-    text-align: left;
-    padding: 8px 12px;
-    font-size: 14px;
-    transition: background-color 0.2s ease;
-}
+    section[data-testid="stSidebar"] {
+        padding-top: 1rem;
+    }
 
-/* New chat icon button */
-section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] 
-div.stButton > button {
-    border-radius: 8px;
-}
+    section[data-testid="stSidebar"] div.stButton > button {
+        border: none;
+        border-radius: 8px;
+        text-align: left;
+        padding: 8px 12px;
+        font-size: 14px;
+    }
 
-/* Sidebar spacing */
-section[data-testid="stSidebar"] {
-    padding-top: 1rem;
-}
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"]
+    div.stButton > button {
+        border-radius: 8px;
+    }
 
-</style>
+    </style>
 """, unsafe_allow_html=True)
+
+
+# --------------------------------------------------
+# HELPER FUNCTIONS
+# --------------------------------------------------
 
 def generate_thread_id():
     return str(uuid.uuid4())
+
 
 def add_thread(thread_id):
     if thread_id not in st.session_state["chat_threads"]:
         st.session_state["chat_threads"].append(thread_id)
 
+
 def reset_chat():
     st.session_state["thread_id"] = generate_thread_id()
-
     st.session_state["message_history"] = []
 
     add_thread(st.session_state["thread_id"])
 
+
+def get_thread_config(thread_id):
+    return {
+        "configurable": {
+            "thread_id": thread_id
+        }
+    }
+
+
+def get_message_content(message):
+    content = message.content
+
+    if isinstance(content, str):
+        return content
+
+    return str(content)
+
+
+# --------------------------------------------------
+# LOAD CONVERSATION FROM LANGGRAPH CHECKPOINTER
+# --------------------------------------------------
+
 def load_conversation(thread_id):
-    state = chatbot.get_state(
-        config={
-            "configurable": {
-                "thread_id": thread_id
-            }
-        }
-    )
 
-    return state.values.get("messages", [])
-
-def chat_title(thread_id):
     state = chatbot.get_state(
-        config={
-            "configurable": {
-                "thread_id": thread_id
-            }
-        }
+        get_thread_config(thread_id)
     )
 
     messages = state.values.get("messages", [])
 
-    if not messages:
-        return "New Chat"
+    temp_messages = []
+    pending_activity = []
 
     for message in messages:
+
+        # User message
         if isinstance(message, HumanMessage):
-            return message.content[:30]
+
+            temp_messages.append({
+                "role": "user",
+                "content": get_message_content(message)
+            })
+
+        # AI message containing tool calls
+        elif isinstance(message, AIMessage):
+
+            for tool_call in message.tool_calls:
+
+                pending_activity.append({
+                    "type": "call",
+                    "name": tool_call["name"]
+                })
+
+            # Final AI response
+            if message.content:
+
+                temp_messages.append({
+                    "role": "assistant",
+                    "content": get_message_content(message),
+                    "activity": pending_activity.copy()
+                })
+
+                pending_activity = []
+
+        # Tool execution result
+        elif isinstance(message, ToolMessage):
+
+            pending_activity.append({
+                "type": "result",
+                "name": message.name,
+                "content": str(message.content)
+            })
+
+    return temp_messages
+
+
+# --------------------------------------------------
+# CHAT TITLE
+# --------------------------------------------------
+
+def chat_title(thread_id):
+
+    state = chatbot.get_state(
+        get_thread_config(thread_id)
+    )
+
+    messages = state.values.get("messages", [])
+
+    for message in messages:
+
+        if isinstance(message, HumanMessage):
+            return get_message_content(message)[:30]
 
     return "New Chat"
+
+
+# --------------------------------------------------
+# DELETE CONFIRMATION DIALOG
+# --------------------------------------------------
+
+@st.dialog("Delete Conversation")
+def confirm_delete_dialog():
+
+    thread_id = st.session_state.get("pending_delete_thread")
+
+    title = st.session_state.get(
+        "pending_delete_title",
+        "this conversation"
+    )
+
+    if not thread_id:
+        return
+
+    st.write(
+        f"Are you sure you want to delete **{title}**?"
+    )
+
+    st.caption(
+        "All messages and saved conversation state "
+        "will be permanently deleted."
+    )
+
+    col1, col2 = st.columns(2)
+
+    # Cancel button
+    with col1:
+
+        if st.button(
+            "Cancel",
+            use_container_width=True
+        ):
+
+            st.session_state.pop(
+                "pending_delete_thread",
+                None
+            )
+
+            st.session_state.pop(
+                "pending_delete_title",
+                None
+            )
+
+            st.rerun()
+
+    # Confirm delete button
+    with col2:
+
+        if st.button(
+            "Delete",
+            type="primary",
+            use_container_width=True
+        ):
+
+            # Delete all LangGraph checkpoint data
+            delete_thread(thread_id)
+
+            # Remove from current session's chat list
+            st.session_state["chat_threads"] = [
+                tid
+                for tid in st.session_state["chat_threads"]
+                if tid != thread_id
+            ]
+
+            # If the active conversation is deleted
+            if st.session_state["thread_id"] == thread_id:
+
+                st.session_state["thread_id"] = generate_thread_id()
+
+                st.session_state["message_history"] = []
+
+                add_thread(
+                    st.session_state["thread_id"]
+                )
+
+            # Clear pending deletion data
+            st.session_state.pop(
+                "pending_delete_thread",
+                None
+            )
+
+            st.session_state.pop(
+                "pending_delete_title",
+                None
+            )
+
+            st.rerun()
+
+
+# --------------------------------------------------
+# SESSION STATE INITIALIZATION
+# --------------------------------------------------
 
 if "message_history" not in st.session_state:
     st.session_state["message_history"] = []
@@ -87,83 +277,139 @@ if "thread_id" not in st.session_state:
 if "chat_threads" not in st.session_state:
     st.session_state["chat_threads"] = get_all_threads()
 
-# ---------------- SIDEBAR ----------------
+add_thread(st.session_state["thread_id"])
+
+
+# --------------------------------------------------
+# SIDEBAR
+# --------------------------------------------------
 
 with st.sidebar:
 
-    # Header: My Conversations + New Chat icon
     col1, col2 = st.columns([5, 1])
 
     with col1:
         st.markdown("### My Conversations")
 
     with col2:
-        if st.button("✎", help="Create New Chat", key="new_chat"):
+
+        if st.button(
+            "✎",
+            help="Create New Chat",
+            key="new_chat"
+        ):
+
             reset_chat()
             st.rerun()
 
     st.divider()
 
-    # Conversation list
-    for thread_id in reversed(st.session_state["chat_threads"]):
+    # Display conversations
+    for thread_id in reversed(
+        st.session_state["chat_threads"]
+    ):
 
         title = chat_title(thread_id)
 
-        # Highlight active conversation
-        is_active = thread_id == st.session_state["thread_id"]
+        is_active = (
+            thread_id == st.session_state["thread_id"]
+        )
 
-        if st.button(
-            title,
-            key=f"thread_{thread_id}",
-            use_container_width=True,
-            type="primary" if is_active else "secondary"
-        ):
+        col1, col2 = st.columns([5, 1])
 
-            st.session_state["thread_id"] = thread_id
+        # Conversation button
+        with col1:
 
-            messages = load_conversation(thread_id)
+            if st.button(
+                title,
+                key=f"thread_{thread_id}",
+                use_container_width=True,
+                type="primary" if is_active else "secondary"
+            ):
 
-            temp_messages = []
+                st.session_state["thread_id"] = thread_id
 
-            for message in messages:
+                st.session_state["message_history"] = (
+                    load_conversation(thread_id)
+                )
 
-                if isinstance(message, HumanMessage):
-                    role = "user"
+                st.rerun()
 
-                elif isinstance(message, AIMessage):
-                    role = "assistant"
+        # Delete button
+        with col2:
 
-                else:
-                    continue
+            if st.button(
+                "🗑️",
+                key=f"delete_{thread_id}",
+                help="Delete conversation"
+            ):
 
-                temp_messages.append({
-                    "role": role,
-                    "content": message.content
-                })
+                st.session_state["pending_delete_thread"] = thread_id
 
-            st.session_state["message_history"] = temp_messages
+                st.session_state["pending_delete_title"] = title
 
-            st.rerun()
+                st.rerun()
 
 
-            
-#loading the conversation history
+# --------------------------------------------------
+# SHOW DELETE CONFIRMATION
+# --------------------------------------------------
+
+if st.session_state.get("pending_delete_thread"):
+    confirm_delete_dialog()
+
+
+# --------------------------------------------------
+# DISPLAY CONVERSATION HISTORY
+# --------------------------------------------------
+
 for message in st.session_state["message_history"]:
 
     with st.chat_message(message["role"]):
-        st.text(message["content"])
+
+        # Previous tool calls inside Thinking dropdown
+        if message["role"] == "assistant":
+
+            activity = message.get("activity", [])
+
+            if activity:
+
+                with st.expander(
+                    "Thinking",
+                    expanded=False
+                ):
+
+                    for event in activity:
+
+                        if event["type"] == "call":
+
+                            st.markdown(
+                                f"✓ Used **{event['name']}**"
+                            )
+
+        st.markdown(message["content"])
 
 
-user_input = st.chat_input("Type Here: ")
+# --------------------------------------------------
+# USER INPUT
+# --------------------------------------------------
+
+user_input = st.chat_input("Type Here...")
+
 
 if user_input:
-    #Save the user's message in streamlit session state
-    st.session_state["message_history"].append({"role": "user", "content": user_input})
 
-    #displaying the user's message in the chat interface
+    # Save user message
+    st.session_state["message_history"].append({
+        "role": "user",
+        "content": user_input
+    })
+
     with st.chat_message("user"):
-        st.text(user_input)
+        st.markdown(user_input)
 
+
+    # LangGraph configuration
     config = {
         "configurable": {
             "thread_id": st.session_state["thread_id"]
@@ -175,17 +421,167 @@ if user_input:
         }
     }
 
+
+    # --------------------------------------------------
+    # TOOL CALL TRACKING
+    # --------------------------------------------------
+
+    activity = []
+
+    tool_placeholders = {}
+
+
+    # --------------------------------------------------
+    # STREAM AI RESPONSE + TOOL EVENTS
+    # --------------------------------------------------
+
+    def response_stream():
+
+        for mode, chunk in chatbot.stream(
+
+            {
+                "messages": [
+                    HumanMessage(content=user_input)
+                ]
+            },
+
+            config=config,
+
+            stream_mode=["messages", "updates"]
+        ):
+
+            # ==========================================
+            # MESSAGE STREAM
+            # ==========================================
+
+            if mode == "messages":
+
+                message_chunk, metadata = chunk
+
+                # Stream only AI text
+                if isinstance(message_chunk, AIMessageChunk):
+
+                    if isinstance(message_chunk.content, str):
+
+                        if message_chunk.content:
+                            yield message_chunk.content
+
+
+            # ==========================================
+            # NODE UPDATES
+            # ==========================================
+
+            elif mode == "updates":
+
+                for node_name, node_update in chunk.items():
+
+                    # ----------------------------------
+                    # AI requested tool execution
+                    # ----------------------------------
+
+                    if node_name == "chat_node":
+
+                        messages = node_update.get(
+                            "messages",
+                            []
+                        )
+
+                        for message in messages:
+
+                            if isinstance(message, AIMessage):
+
+                                for tool_call in message.tool_calls:
+
+                                    tool_name = tool_call["name"]
+
+                                    tool_call_id = tool_call.get("id")
+
+                                    # Create status placeholder
+                                    with tool_status_container:
+
+                                        placeholder = st.empty()
+
+                                        placeholder.markdown(
+                                            f"🔧 **Calling {tool_name}...**"
+                                        )
+
+                                    tool_placeholders[tool_call_id] = placeholder
+
+                                    activity.append({
+                                        "type": "call",
+                                        "name": tool_name
+                                    })
+
+
+                    # ----------------------------------
+                    # Tool execution completed
+                    # ----------------------------------
+
+                    elif node_name == "tools":
+
+                        messages = node_update.get(
+                            "messages",
+                            []
+                        )
+
+                        for message in messages:
+
+                            if isinstance(message, ToolMessage):
+
+                                tool_call_id = message.tool_call_id
+
+                                placeholder = tool_placeholders.get(
+                                    tool_call_id
+                                )
+
+                                if placeholder:
+
+                                    placeholder.markdown(
+                                        f"✓ Used **{message.name}**"
+                                    )
+
+
+    # --------------------------------------------------
+    # DISPLAY ASSISTANT RESPONSE
+    # --------------------------------------------------
+
     with st.chat_message("assistant"):
 
-        ai_message = st.write_stream(
-            message_chunk.content for message_chunk, metadata in chatbot.stream(
-                {"messages": [HumanMessage(content=user_input)]},
-                config=config,
-                stream_mode="messages"
-            )
-            #display only ai messages
-            #This prevents tool and user messages from appearing
-            if isinstance(message_chunk, AIMessage)
-        )
-    st.session_state['message_history'].append({"role": "assistant", "content": ai_message})
-    
+        thinking_container = st.container()
+
+        response_container = st.container()
+
+        with thinking_container:
+
+            with st.status(
+                "Thinking...",
+                expanded=True
+            ) as thinking_status:
+
+                # Tool calls appear inside Thinking
+                tool_status_container = st.container()
+
+                # Final response appears below Thinking
+                ai_message = response_container.write_stream(
+                    response_stream()
+                )
+
+                # Collapse after completion
+                thinking_status.update(
+                    label="Completed",
+                    state="complete",
+                    expanded=False
+                )
+
+
+    # --------------------------------------------------
+    # SAVE ASSISTANT RESPONSE
+    # --------------------------------------------------
+
+    st.session_state["message_history"].append({
+
+        "role": "assistant",
+        "content": ai_message,
+        "activity": activity.copy()
+
+    })

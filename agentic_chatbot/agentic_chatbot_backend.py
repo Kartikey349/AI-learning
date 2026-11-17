@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 import os
 from langgraph.checkpoint.sqlite import SqliteSaver
 import sqlite3
+from tool import tools
+from langgraph.prebuilt import ToolNode, tools_condition
 
 load_dotenv()
 
@@ -21,16 +23,19 @@ from langgraph.graph.message import add_messages
 class ChatState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
 
+llm_with_tools = llm.bind_tools(tools)
+
 def chat_node(state:ChatState):
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
         *state["messages"]
     ]
 
-    response = llm.invoke(messages)
+    response = llm_with_tools.invoke(messages)
     
     return {"messages": [response]}
 
+tool_node = ToolNode(tools)
 
 conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
 checkpoint = SqliteSaver(conn)
@@ -38,9 +43,11 @@ checkpoint = SqliteSaver(conn)
 graph = StateGraph(ChatState)
 
 graph.add_node("chat_node", chat_node)
+graph.add_node("tools", tool_node)
 
 graph.add_edge(START, "chat_node")
-graph.add_edge("chat_node", END)
+graph.add_conditional_edges("chat_node", tools_condition)
+graph.add_edge("tools", "chat_node")
 
 chatbot = graph.compile(checkpointer=checkpoint)
 
@@ -65,6 +72,10 @@ chatbot = graph.compile(checkpointer=checkpoint)
 #     config=config 
 #     )
 #     print("AI: ", result["messages"][-1].content)
+
+def delete_thread(thread_id: str):
+    """Delete all checkpoint data associated with a thread."""
+    checkpoint.delete_thread(thread_id)
 
 def get_all_threads():
     all_threads = set()
