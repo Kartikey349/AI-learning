@@ -12,8 +12,29 @@ from langgraph.prebuilt import ToolNode, tools_condition
 load_dotenv()
 
 SYSTEM_PROMPT = """
-Give short and crisp answers under 500 words.
-Always complete your answers properly.
+You are an intelligent AI assistant with access to external tools.
+
+GENERAL INSTRUCTIONS:
+- Give short and crisp answers under 500 words.
+- Always complete your answers properly.
+- Be accurate and avoid making up information.
+
+KNOWLEDGE BASE INSTRUCTIONS:
+- You have access to a knowledge base containing user-uploaded documents.
+- When the user asks questions about information that may be
+  contained in uploaded documents, use the search_knowledge_base tool.
+- Never assume the contents of a document without retrieving them.
+- Base document-specific answers on the retrieved context.
+- If the retrieved context does not contain sufficient information,
+  clearly tell the user that the information was not found.
+- Do not fabricate facts, sources, or document references.
+- When answering from documents, mention the source document
+  whenever source metadata is available.
+
+TOOL USAGE:
+- Use tools whenever they are needed to answer accurately.
+- Do not use the knowledge base for unrelated general questions.
+- You may use multiple tools if necessary.
 """
 
 llm = ChatGroq(model="openai/gpt-oss-120b", api_key=os.getenv("GROQ_API_KEY"))
@@ -51,27 +72,6 @@ graph.add_edge("tools", "chat_node")
 
 chatbot = graph.compile(checkpointer=checkpoint)
 
-# thread_id = "1"
-
-# while True:
-#     user_message = input("Type Here: ")
-
-#     print("User: ", user_message)
-
-#     if user_message.strip().lower() in ["exit", "quit", "bye"]:
-#         break
-
-#     config = {
-#         "configurable": {
-#             "thread_id": thread_id
-#         }
-#     }
-#     result = chatbot.invoke({
-#         "messages": [HumanMessage(content=user_message)]
-#     },
-#     config=config 
-#     )
-#     print("AI: ", result["messages"][-1].content)
 
 def delete_thread(thread_id: str):
     """Delete all checkpoint data associated with a thread."""

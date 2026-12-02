@@ -1,4 +1,3 @@
-
 from agentic_chatbot_backend import (
     chatbot,
     get_all_threads,
@@ -14,6 +13,10 @@ from langchain_core.messages import (
 
 import streamlit as st
 import uuid
+import os
+import tempfile
+from ingestion import ingest_pdf
+from vectorstore import get_embeddings
 
 
 # --------------------------------------------------
@@ -27,6 +30,12 @@ st.set_page_config(
 )
 
 st.title("Agentic Chatbot")
+
+if st.button("Prepare PDF processing"):
+    with st.spinner("Loading embedding model..."):
+        get_embeddings()
+
+    st.success("Embedding model ready. You can upload PDFs now.")
 
 
 # --------------------------------------------------
@@ -92,6 +101,36 @@ def get_message_content(message):
         return content
 
     return str(content)
+
+
+#Upload file for RAG
+def process_uploaded_file(uploaded_file, thread_id):
+    if not uploaded_file.name.lower().endswith(".pdf"):
+        raise ValueError("Only PDF files are supported.")
+
+    temp_path = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            delete=False,
+            suffix=".pdf"
+        ) as temp_file:
+
+            temp_file.write(uploaded_file.getvalue())
+            temp_path = temp_file.name
+
+        result = ingest_pdf(
+            temp_path,
+            source_name=uploaded_file.name,
+            thread_id=thread_id
+        )
+
+        return result
+
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
 
 
 # --------------------------------------------------
@@ -393,195 +432,219 @@ for message in st.session_state["message_history"]:
 # --------------------------------------------------
 # USER INPUT
 # --------------------------------------------------
-
-user_input = st.chat_input("Type Here...")
-
+user_input = st.chat_input(
+    "Ask anything...",
+    accept_file="multiple",
+    file_type=["pdf"],
+    max_upload_size=50
+)
 
 if user_input:
-
-    # Save user message
-    st.session_state["message_history"].append({
-        "role": "user",
-        "content": user_input
-    })
-
-    with st.chat_message("user"):
-        st.markdown(user_input)
-
-
-    # LangGraph configuration
-    config = {
-        "configurable": {
-            "thread_id": st.session_state["thread_id"]
-        },
-        "run_name": "agentic-chatbot",
-        "tags": ["streamlit", "chatbot"],
-        "metadata": {
-            "source": "streamlit"
-        }
-    }
-
+    prompt = user_input.text or ""
+    uploaded_files = user_input.files
 
     # --------------------------------------------------
-    # TOOL CALL TRACKING
+    # PROCESS UPLOADED FILES
     # --------------------------------------------------
 
-    activity = []
+    for uploaded_file in uploaded_files:
 
-    tool_placeholders = {}
+        try:
+            with st.status("Processing uploaded PDF...", expanded=True) as status:
+                result = process_uploaded_file(
+                    uploaded_file,
+                    st.session_state["thread_id"]
+                )
+                status.update(
+                label="PDF processed successfully!",
+                state="complete"
+            )
 
+            st.success(
+                f"{result['chunks']} chunks added to knowledge base."
+            )
+
+        except Exception as e:
+            st.error(f"Upload failed: {e}")
 
     # --------------------------------------------------
-    # STREAM AI RESPONSE + TOOL EVENTS
+    # NORMAL CHAT PROCESSING
     # --------------------------------------------------
 
-    def response_stream():
+    if prompt:
 
-        for mode, chunk in chatbot.stream(
+        # Save user message
+        st.session_state["message_history"].append({
+            "role": "user",
+            "content": prompt
+        })
 
-            {
-                "messages": [
-                    HumanMessage(content=user_input)
-                ]
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        # LangGraph configuration
+        config = {
+            "configurable": {
+                "thread_id": st.session_state["thread_id"]
             },
+            "run_name": "agentic-chatbot",
+            "tags": ["streamlit", "chatbot"],
+            "metadata": {
+                "source": "streamlit"
+            }
+        }
 
-            config=config,
+        # --------------------------------------------------
+        # TOOL CALL TRACKING
+        # --------------------------------------------------
 
-            stream_mode=["messages", "updates"]
-        ):
+        activity = []
+        tool_placeholders = {}
 
-            # ==========================================
-            # MESSAGE STREAM
-            # ==========================================
+        # --------------------------------------------------
+        # STREAM AI RESPONSE + TOOL EVENTS
+        # --------------------------------------------------
 
-            if mode == "messages":
+        def response_stream():
 
-                message_chunk, metadata = chunk
+            for mode, chunk in chatbot.stream(
+                {
+                    "messages": [
+                        HumanMessage(content=prompt)
+                    ]
+                },
 
-                # Stream only AI text
-                if isinstance(message_chunk, AIMessageChunk):
+                config=config,
 
-                    if isinstance(message_chunk.content, str):
+                stream_mode=["messages", "updates"]
+            ):
 
-                        if message_chunk.content:
-                            yield message_chunk.content
+                # ==========================================
+                # MESSAGE STREAM
+                # ==========================================
 
+                if mode == "messages":
 
-            # ==========================================
-            # NODE UPDATES
-            # ==========================================
+                    message_chunk, metadata = chunk
 
-            elif mode == "updates":
+                    # Stream only AI text
+                    if isinstance(message_chunk, AIMessageChunk):
 
-                for node_name, node_update in chunk.items():
+                        if isinstance(message_chunk.content, str):
 
-                    # ----------------------------------
-                    # AI requested tool execution
-                    # ----------------------------------
+                            if message_chunk.content:
+                                yield message_chunk.content
 
-                    if node_name == "chat_node":
+                # ==========================================
+                # NODE UPDATES
+                # ==========================================
 
-                        messages = node_update.get(
-                            "messages",
-                            []
-                        )
+                elif mode == "updates":
 
-                        for message in messages:
+                    for node_name, node_update in chunk.items():
 
-                            if isinstance(message, AIMessage):
+                        # ----------------------------------
+                        # AI requested tool execution
+                        # ----------------------------------
 
-                                for tool_call in message.tool_calls:
+                        if node_name == "chat_node":
 
-                                    tool_name = tool_call["name"]
+                            messages = node_update.get(
+                                "messages",
+                                []
+                            )
 
-                                    tool_call_id = tool_call.get("id")
+                            for message in messages:
 
-                                    # Create status placeholder
-                                    with tool_status_container:
+                                if isinstance(message, AIMessage):
 
-                                        placeholder = st.empty()
+                                    for tool_call in message.tool_calls:
 
-                                        placeholder.markdown(
-                                            f"🔧 **Calling {tool_name}...**"
-                                        )
+                                        tool_name = tool_call["name"]
+                                        tool_call_id = tool_call.get("id")
 
-                                    tool_placeholders[tool_call_id] = placeholder
+                                        # Create status placeholder
+                                        with tool_status_container:
 
-                                    activity.append({
-                                        "type": "call",
-                                        "name": tool_name
-                                    })
+                                            placeholder = st.empty()
 
+                                            placeholder.markdown(
+                                                f"🔧 **Calling {tool_name}...**"
+                                            )
 
-                    # ----------------------------------
-                    # Tool execution completed
-                    # ----------------------------------
+                                        tool_placeholders[tool_call_id] = placeholder
 
-                    elif node_name == "tools":
+                                        activity.append({
+                                            "type": "call",
+                                            "name": tool_name
+                                        })
 
-                        messages = node_update.get(
-                            "messages",
-                            []
-                        )
+                        # ----------------------------------
+                        # Tool execution completed
+                        # ----------------------------------
 
-                        for message in messages:
+                        elif node_name == "tools":
 
-                            if isinstance(message, ToolMessage):
+                            messages = node_update.get(
+                                "messages",
+                                []
+                            )
 
-                                tool_call_id = message.tool_call_id
+                            for message in messages:
 
-                                placeholder = tool_placeholders.get(
-                                    tool_call_id
-                                )
+                                if isinstance(message, ToolMessage):
 
-                                if placeholder:
+                                    tool_call_id = message.tool_call_id
 
-                                    placeholder.markdown(
-                                        f"✓ Used **{message.name}**"
+                                    placeholder = tool_placeholders.get(
+                                        tool_call_id
                                     )
 
+                                    if placeholder:
 
-    # --------------------------------------------------
-    # DISPLAY ASSISTANT RESPONSE
-    # --------------------------------------------------
+                                        placeholder.markdown(
+                                            f"✓ Used **{message.name}**"
+                                        )
 
-    with st.chat_message("assistant"):
+        # --------------------------------------------------
+        # DISPLAY ASSISTANT RESPONSE
+        # --------------------------------------------------
 
-        thinking_container = st.container()
+        with st.chat_message("assistant"):
 
-        response_container = st.container()
+            thinking_container = st.container()
+            response_container = st.container()
 
-        with thinking_container:
+            with thinking_container:
 
-            with st.status(
-                "Thinking...",
-                expanded=True
-            ) as thinking_status:
+                with st.status(
+                    "Thinking...",
+                    expanded=True
+                ) as thinking_status:
 
-                # Tool calls appear inside Thinking
-                tool_status_container = st.container()
+                    # Tool calls appear inside Thinking
+                    tool_status_container = st.container()
 
-                # Final response appears below Thinking
-                ai_message = response_container.write_stream(
-                    response_stream()
-                )
+                    # Final response appears below Thinking
+                    ai_message = response_container.write_stream(
+                        response_stream()
+                    )
 
-                # Collapse after completion
-                thinking_status.update(
-                    label="Completed",
-                    state="complete",
-                    expanded=False
-                )
+                    # Collapse after completion
+                    thinking_status.update(
+                        label="Completed",
+                        state="complete",
+                        expanded=False
+                    )
 
+        # --------------------------------------------------
+        # SAVE ASSISTANT RESPONSE
+        # --------------------------------------------------
 
-    # --------------------------------------------------
-    # SAVE ASSISTANT RESPONSE
-    # --------------------------------------------------
+        st.session_state["message_history"].append({
 
-    st.session_state["message_history"].append({
+            "role": "assistant",
+            "content": ai_message,
+            "activity": activity.copy()
 
-        "role": "assistant",
-        "content": ai_message,
-        "activity": activity.copy()
-
-    })
+        })

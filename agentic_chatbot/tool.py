@@ -1,6 +1,7 @@
-
 from langchain_tavily import TavilySearch
 from langchain_core.tools import tool
+from retriever import get_retriever
+from langchain_core.runnables import RunnableConfig
 
 import requests
 import math
@@ -115,7 +116,47 @@ def get_stock_price(symbol: str) -> dict:
         "change_percent": quote.get("10. change percent")
     }
 
+@tool
+def search_knowledge_base(
+    query: str,
+    config: RunnableConfig
+) -> str:
+    """Search the user's uploaded PDF documents for relevant information."""
 
+    try:
+        thread_id = config["configurable"]["thread_id"]
+
+        retriever = get_retriever(k=4, thread_id=thread_id)
+        documents = retriever.invoke(query)
+
+        if not documents:
+            return "No relevant information found in uploaded documents."
+
+        results = []
+
+        for i, doc in enumerate(documents, 1):
+            source = doc.metadata.get("source", "Unknown")
+            page = doc.metadata.get("page")
+
+            page_info = (
+                f", Page: {page + 1}"
+                if page is not None
+                else ""
+            )
+
+            results.append(
+                f"Document {i}\n"
+                f"Source: {source}{page_info}\n"
+                f"Content: {doc.page_content}"
+            )
+
+        return "\n\n".join(results)
+
+    except KeyError:
+        return "Knowledge base search failed: thread_id is missing from the graph config."
+
+    except Exception as e:
+        return f"Knowledge base search failed: {str(e)}"
 # --------------------------------
 # REGISTER TOOLS
 # --------------------------------
@@ -123,5 +164,6 @@ def get_stock_price(symbol: str) -> dict:
 tools = [
     search_tool,
     calculator,
-    get_stock_price
+    get_stock_price,
+     search_knowledge_base
 ]
