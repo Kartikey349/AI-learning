@@ -1,6 +1,7 @@
 
 import hashlib
 import uuid
+import time
 from pathlib import Path
 
 from langchain_community.document_loaders import PyPDFLoader
@@ -19,10 +20,10 @@ from qdrant_client.models import (
 from vectorstore import get_client, get_embeddings
 
 COLLECTION_NAME = "agentic_chatbot_docs"
+BATCH_SIZE = 32
 
 
 def create_collection():
-
     client = get_client()
 
     if not client.collection_exists(COLLECTION_NAME):
@@ -34,9 +35,6 @@ def create_collection():
             )
         )
 
-        print("Collection created!")
-
-    # Create payload index
     client.create_payload_index(
         collection_name=COLLECTION_NAME,
         field_name="metadata.thread_id",
@@ -52,63 +50,22 @@ def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
     if not file_path.exists():
         raise FileNotFoundError(file_path)
 
-    # 1. Load PDF
-    loader = PyPDFLoader(str(file_path))
-    documents = loader.load()
-
-    if not documents:
-        raise ValueError("No content found in PDF")
-
-    print(f"Loaded {len(documents)} pages")
-
-    # 2. Chunk documents
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-        add_start_index=True
-    )
-
-    chunks = splitter.split_documents(documents)
-
-    print(f"Created {len(chunks)} chunks")
-
-    if not chunks:
-        raise ValueError("No chunks generated from PDF")
-
-    # 3. Generate stable document ID
     doc_id = hashlib.sha256(
         f"{thread_id}:{source_name.lower()}".encode()
     ).hexdigest()
 
-    # 4. Add metadata
-    for index, chunk in enumerate(chunks):
-        chunk.metadata.update({
-            "source": source_name,
-            "doc_id": doc_id,
-            "thread_id": thread_id,
-            "chunk_index": index
-        })
-
-    # 5. Initialize resources only when ingestion is requested
-    import time
-
     client = get_client()
-
-    start = time.perf_counter()
     embeddings = get_embeddings()
-    print(f"Embedding model initialization: {time.perf_counter() - start:.2f}s")
 
-    # 6. Create collection
     create_collection()
 
-    # 7. Initialize vector store
     vectorstore = QdrantVectorStore(
         client=client,
         collection_name=COLLECTION_NAME,
         embedding=embeddings
     )
 
-    # 8. Remove old chunks belonging to this document
+    # Remove previous version of this document
     client.delete(
         collection_name=COLLECTION_NAME,
         points_selector=Filter(
@@ -122,29 +79,78 @@ def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
         wait=True
     )
 
-    # 9. Generate stable chunk IDs
-    ids = [
-        str(uuid.uuid5(
-            uuid.NAMESPACE_URL,
-            f"{doc_id}:{index}"
-        ))
-        for index in range(len(chunks))
-    ]
-
-    # 10. Embed and store chunks
-    start = time.perf_counter()
-
-    vectorstore.add_documents(
-        documents=chunks,
-        ids=ids
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+        add_start_index=True
     )
 
-    print(f"Embedding + Qdrant upload: {time.perf_counter() - start:.2f}s")
+    loader = PyPDFLoader(str(file_path))
 
-    print("Ingestion completed successfully!")
+    batch = []
+    batch_ids = []
+
+    total_pages = 0
+    total_chunks = 0
+
+    start = time.perf_counter()
+
+    def upload_batch():
+        nonlocal total_chunks
+
+        if not batch:
+            return
+
+        vectorstore.add_documents(
+            documents=batch,
+            ids=batch_ids
+        )
+
+        total_chunks += len(batch)
+
+        batch.clear()
+        batch_ids.clear()
+
+    # Process one page at a time
+    for page in loader.lazy_load():
+
+        total_pages += 1
+
+        chunks = splitter.split_documents([page])
+
+        for chunk in chunks:
+
+            chunk_index = total_chunks + len(batch)
+
+            chunk.metadata.update({
+                "source": source_name,
+                "doc_id": doc_id,
+                "thread_id": thread_id,
+                "chunk_index": chunk_index
+            })
+
+            chunk_id = str(uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"{doc_id}:{chunk_index}"
+            ))
+
+            batch.append(chunk)
+            batch_ids.append(chunk_id)
+
+            if len(batch) >= BATCH_SIZE:
+                upload_batch()
+
+    # Upload remaining chunks
+    upload_batch()
+
+    print(
+        f"Ingestion completed: {total_pages} pages, "
+        f"{total_chunks} chunks, "
+        f"{time.perf_counter() - start:.2f}s"
+    )
 
     return {
-        "document": file_path.name,
-        "pages": len(documents),
-        "chunks": len(chunks)
+        "document": source_name,
+        "pages": total_pages,
+        "chunks": total_chunks
     }
