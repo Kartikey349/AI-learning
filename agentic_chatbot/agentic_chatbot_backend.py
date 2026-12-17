@@ -1,13 +1,24 @@
-from langgraph.graph import StateGraph, START, END
-from typing import TypedDict, Literal, Annotated
-from langchain_groq import ChatGroq
-from langchain_core.messages import SystemMessage, HumanMessage, BaseMessage
-from dotenv import load_dotenv
 import os
-from langgraph.checkpoint.sqlite import SqliteSaver
-import sqlite3
-from tool import tools
+from typing import Annotated, TypedDict
+
+from dotenv import load_dotenv
+from langchain_core.messages import BaseMessage, SystemMessage
+from langchain_groq import ChatGroq
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.graph import START, StateGraph
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+from db import get_database_url, init_db
+from thread_store import (
+    add_user_thread,
+    list_user_threads,
+    remove_user_thread,
+    user_owns_thread,
+)
+from tool import tools
 
 load_dotenv()
 
@@ -39,7 +50,6 @@ TOOL USAGE:
 
 llm = ChatGroq(model="openai/gpt-oss-120b", api_key=os.getenv("GROQ_API_KEY"))
 
-from langgraph.graph.message import add_messages
 
 class ChatState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
@@ -58,8 +68,21 @@ def chat_node(state:ChatState):
 
 tool_node = ToolNode(tools)
 
-conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
-checkpoint = SqliteSaver(conn)
+checkpoint_pool = ConnectionPool(
+    conninfo=get_database_url(),
+    min_size=0,
+    max_size=10,
+    kwargs={
+        "autocommit": True,
+        "row_factory": dict_row,
+        "prepare_threshold": None,
+        "connect_timeout": 10,
+    },
+    check=ConnectionPool.check_connection,
+)
+checkpoint = PostgresSaver(checkpoint_pool)
+checkpoint.setup()
+init_db()
 
 graph = StateGraph(ChatState)
 
@@ -73,13 +96,31 @@ graph.add_edge("tools", "chat_node")
 chatbot = graph.compile(checkpointer=checkpoint)
 
 
-def delete_thread(thread_id: str):
-    """Delete all checkpoint data associated with a thread."""
-    checkpoint.delete_thread(thread_id)
+def make_thread_key(user_id: str, thread_id: str) -> str:
+    return f"{user_id}:{thread_id}"
 
-def get_all_threads():
-    all_threads = set()
-    for ckpt in checkpoint.list(None):
-        all_threads.add(ckpt.config["configurable"]["thread_id"])
 
-    return list(all_threads)
+def get_thread_config(user_id: str, thread_id: str) -> dict:
+    return {
+        "configurable": {
+            "thread_id": make_thread_key(user_id, thread_id),
+            "user_id": user_id,
+            "chat_thread_id": thread_id,
+        }
+    }
+
+
+def register_thread(user_id: str, thread_id: str) -> None:
+    add_user_thread(user_id, thread_id)
+
+
+def delete_thread(user_id: str, thread_id: str) -> None:
+    if not user_owns_thread(user_id, thread_id):
+        raise PermissionError("You do not have access to this conversation.")
+
+    checkpoint.delete_thread(make_thread_key(user_id, thread_id))
+    remove_user_thread(user_id, thread_id)
+
+
+def get_all_threads(user_id: str) -> list[str]:
+    return list_user_threads(user_id)

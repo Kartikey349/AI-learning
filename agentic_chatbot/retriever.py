@@ -1,12 +1,15 @@
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import models
 
-from vectorstore import get_client, get_embeddings
-
-COLLECTION_NAME = "agentic_chatbot_docs"
+from vectorstore import COLLECTION_NAME, get_client, get_embeddings
 
 
-def get_retriever(thread_id: str, k: int = 4):
+def get_retriever(thread_id: str, user_id: str, k: int = 4):
+    if not user_id or not thread_id:
+        raise ValueError(
+            "Authenticated user and thread are required."
+        )
+
     client = get_client()
 
     if not client.collection_exists(COLLECTION_NAME):
@@ -24,6 +27,10 @@ def get_retriever(thread_id: str, k: int = 4):
 
     thread_filter = models.Filter(
         must=[
+            models.FieldCondition(
+                key="metadata.user_id",
+                match=models.MatchValue(value=user_id),
+            ),
             models.FieldCondition(
                 key="metadata.thread_id",
                 match=models.MatchValue(value=thread_id),

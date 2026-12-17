@@ -1,8 +1,7 @@
 import os
-import streamlit as st
 
+import streamlit as st
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 
 COLLECTION_NAME = "agentic_chatbot_docs"
@@ -21,12 +20,4 @@ def get_client():
     return QdrantClient(
         url=os.environ["QDRANT_URL"],
         api_key=os.environ["QDRANT_API_KEY"]
-    )
-
-
-def get_vectorstore():
-    return QdrantVectorStore.from_existing_collection(
-        embedding=get_embeddings(),
-        collection_name=COLLECTION_NAME,
-        client=get_client()
     )

@@ -2,6 +2,7 @@ from langchain_tavily import TavilySearch
 from langchain_core.tools import tool
 from retriever import get_retriever
 from langchain_core.runnables import RunnableConfig
+from thread_store import user_owns_thread
 
 import requests
 import math
@@ -124,9 +125,21 @@ def search_knowledge_base(
     """Search the user's uploaded PDF documents for relevant information."""
 
     try:
-        thread_id = config["configurable"]["thread_id"]
+        configurable = config.get("configurable", {})
+        user_id = configurable.get("user_id")
+        thread_id = configurable.get("chat_thread_id")
 
-        retriever = get_retriever(k=4, thread_id=thread_id)
+        if not user_id or not thread_id:
+            return "Knowledge base search failed: authenticated session is missing."
+
+        if not user_owns_thread(user_id, thread_id):
+            return "Knowledge base search failed: you do not have access to this conversation."
+
+        retriever = get_retriever(
+            thread_id=thread_id,
+            user_id=user_id,
+            k=4
+        )
         documents = retriever.invoke(query)
 
         if not documents:
@@ -151,9 +164,6 @@ def search_knowledge_base(
             )
 
         return "\n\n".join(results)
-
-    except KeyError:
-        return "Knowledge base search failed: thread_id is missing from the graph config."
 
     except Exception as e:
         return f"Knowledge base search failed: {str(e)}"

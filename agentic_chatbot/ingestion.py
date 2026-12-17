@@ -17,9 +17,8 @@ from qdrant_client.models import (
     PayloadSchemaType
 )
 
-from vectorstore import get_client, get_embeddings
+from vectorstore import COLLECTION_NAME, get_client, get_embeddings
 
-COLLECTION_NAME = "agentic_chatbot_docs"
 BATCH_SIZE = 32
 
 
@@ -41,8 +40,19 @@ def create_collection():
         field_schema=PayloadSchemaType.KEYWORD
     )
 
+    client.create_payload_index(
+        collection_name=COLLECTION_NAME,
+        field_name="metadata.user_id",
+        field_schema=PayloadSchemaType.KEYWORD
+    )
 
-def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
+
+def ingest_pdf(
+    file_path: str,
+    thread_id: str,
+    user_id: str,
+    source_name: str | None = None
+):
 
     file_path = Path(file_path)
     source_name = source_name or file_path.name
@@ -50,8 +60,11 @@ def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
     if not file_path.exists():
         raise FileNotFoundError(file_path)
 
+    if not user_id or not thread_id:
+        raise ValueError("Authenticated user and thread are required.")
+
     doc_id = hashlib.sha256(
-        f"{thread_id}:{source_name.lower()}".encode()
+        f"{user_id}:{thread_id}:{source_name.lower()}".encode()
     ).hexdigest()
 
     client = get_client()
@@ -70,6 +83,10 @@ def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
         collection_name=COLLECTION_NAME,
         points_selector=Filter(
             must=[
+                FieldCondition(
+                    key="metadata.user_id",
+                    match=MatchValue(value=user_id)
+                ),
                 FieldCondition(
                     key="metadata.doc_id",
                     match=MatchValue(value=doc_id)
@@ -125,6 +142,7 @@ def ingest_pdf(file_path: str, thread_id: str, source_name: str = None):
             chunk.metadata.update({
                 "source": source_name,
                 "doc_id": doc_id,
+                "user_id": user_id,
                 "thread_id": thread_id,
                 "chunk_index": chunk_index
             })

@@ -1,9 +1,0 @@
-.env
-.venv/
-venv/
-__pycache__/
-*.pyc
-.git/
-.gitignore
-.streamlit/secrets.toml
-.DS_Store
