@@ -15,8 +15,8 @@ from vectorstore import (
     GEMINI_EMBEDDING_DIMENSION,
     LEGACY_COLLECTION_NAME,
     EmbeddingServiceError,
-    GeminiEmbeddings,
     create_client,
+    embed_documents,
 )
 
 MIGRATION_BATCH_SIZE = 32
@@ -96,11 +96,6 @@ def migrate() -> None:
         return
 
     ensure_target_collection(client)
-    try:
-        embeddings = GeminiEmbeddings()
-    except EmbeddingServiceError as error:
-        raise SystemExit(f"Migration cannot start: {error}") from None
-
     already_present = existing_target_ids(client)
 
     pending: list[tuple[object, str, dict]] = []
@@ -114,7 +109,7 @@ def migrate() -> None:
         if not pending:
             return
 
-        vectors = embeddings.embed_documents([item[1] for item in pending])
+        vectors = embed_documents([item[1] for item in pending])
         points = [
             models.PointStruct(id=point_id, vector=vector, payload=payload)
             for (point_id, _, payload), vector in zip(pending, vectors)

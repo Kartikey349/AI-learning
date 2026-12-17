@@ -48,20 +48,356 @@ st.markdown("""
     <style>
 
     section[data-testid="stSidebar"] {
-        padding-top: 1rem;
+        padding-top: 0;
     }
 
-    section[data-testid="stSidebar"] div.stButton > button {
+    section[data-testid="stSidebar"] div[data-testid="stSidebarContent"] {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stSidebarHeader"] {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.75rem 0.85rem 0.35rem;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarHeader"]::before {
+        content: "Agentic Chatbot";
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #ececf1;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarHeader"] [data-testid="stLogoSpacer"],
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarHeader"] [data-testid="stSidebarLogo"] {
+        display: none;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarHeader"] button {
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        min-height: 30px;
+        padding: 0;
         border: none;
         border-radius: 8px;
-        text-align: left;
-        padding: 8px 12px;
-        font-size: 14px;
+        background: transparent;
+        color: #9a9aa2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
-    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"]
-    div.stButton > button {
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarHeader"] button:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0 0.75rem 0.5rem;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarUserContent"] > div {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stSidebarUserContent"] > div > div[data-testid="stVerticalBlock"] {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        gap: 0;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stLayoutWrapper"]:has(> .st-key-sidebar_actions) {
+        flex: 0 0 auto;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stLayoutWrapper"]:has(> .st-key-sidebar_conversations) {
+        flex: 1 1 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    section[data-testid="stSidebar"]
+    div[data-testid="stLayoutWrapper"]:has(> .st-key-sidebar_account) {
+        flex: 0 0 auto;
+        margin-top: auto;
+    }
+
+    section[data-testid="stSidebar"] .st-key-sidebar_actions {
+        flex: 0 0 auto;
+        padding-bottom: 0.75rem;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_actions .stButton > button {
+        width: 100%;
+        min-height: 42px;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 13.5px;
+        font-weight: 500;
+        justify-content: flex-start;
+        white-space: nowrap;
+    }
+
+    section[data-testid="stSidebar"] .st-key-new_chat button {
+        background: #10a37f;
+        border-color: #10a37f;
+        color: #ffffff;
+        font-weight: 600;
+        box-shadow: none;
+    }
+
+    section[data-testid="stSidebar"] .st-key-new_chat button:hover {
+        background: #0e8f70;
+        border-color: #0e8f70;
+        color: #ffffff;
+    }
+
+    section[data-testid="stSidebar"] .st-key-sidebar_conversations {
+        flex: 1 1 0;
+        min-height: 0;
+        gap: 0.25rem;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 2px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+
+    section[data-testid="stSidebar"] .st-key-sidebar_conversations::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    section[data-testid="stSidebar"] .st-key-sidebar_conversations::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.15);
+        border-radius: 999px;
+    }
+
+    .sidebar-section-title {
+        margin: 0.1rem 0 0.5rem;
+        color: #9a9aa2;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations div[data-testid="stHorizontalBlock"] {
+        align-items: center;
+        gap: 0.15rem;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations .stButton > button {
+        width: 100%;
+        min-height: 34px;
+        border: none;
         border-radius: 8px;
+        padding: 6px 10px;
+        background: transparent;
+        color: #d9d9e0;
+        font-size: 13px;
+        font-weight: 400;
+        text-align: left;
+        justify-content: flex-start;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations .stButton > button p {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations .stButton > button:hover {
+        background: rgba(255, 255, 255, 0.07);
+        color: #ffffff;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations
+    button[data-testid="stBaseButton-primary"] {
+        background: rgba(255, 255, 255, 0.1);
+        border: none;
+        color: #ffffff;
+        font-weight: 500;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations
+    button[data-testid="stBaseButton-primary"]:hover {
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations div[data-testid="stHorizontalBlock"]
+    div[data-testid="column"]:last-child .stButton > button {
+        min-width: 30px;
+        padding: 6px 4px;
+        justify-content: center;
+        text-align: center;
+        opacity: 0.55;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-sidebar_conversations div[data-testid="stHorizontalBlock"]
+    div[data-testid="column"]:last-child .stButton > button:hover {
+        opacity: 1;
+    }
+
+    section[data-testid="stSidebar"] .st-key-sidebar_account {
+        position: sticky;
+        bottom: 0;
+        flex: 0 0 auto;
+        z-index: 10;
+        width: 100%;
+        margin-top: auto;
+        gap: 0;
+        padding: 0.5rem 0 0.25rem;
+        background: var(--secondary-background-color, #171717);
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    section[data-testid="stSidebar"] .st-key-account_menu {
+        width: 100%;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"] {
+        width: 100%;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 6px 10px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: transparent;
+        box-shadow: none;
+        color: #ececf1;
+        text-align: left;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"]:hover {
+        background: rgba(255, 255, 255, 0.07);
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"]::before {
+        flex: 0 0 28px;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #10a37f;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"]::after {
+        content: "▴";
+        margin-left: auto;
+        color: #9a9aa2;
+        font-size: 13px;
+        line-height: 1;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"]
+    div[data-testid="stMarkdownContainer"] {
+        min-width: 0;
+        overflow: hidden;
+        text-align: left;
+    }
+
+    section[data-testid="stSidebar"]
+    .st-key-account_menu button[data-testid="stPopoverButton"] p {
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    div[data-testid="stPopoverBody"] {
+        background: #202123;
+        color: #ececf1;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        padding: 0.5rem;
+    }
+
+    div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
+        color: #9a9aa2;
+    }
+
+    div[data-testid="stPopoverBody"] hr {
+        margin: 0.45rem 0;
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    div[data-testid="stPopoverBody"] div.stButton > button {
+        width: 100%;
+        justify-content: flex-start;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: transparent;
+        color: #ececf1;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    div[data-testid="stPopoverBody"] div.stButton > button:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
     }
 
     </style>
@@ -254,6 +590,16 @@ def clear_session_state():
     for key in SESSION_KEYS:
         st.session_state.pop(key, None)
     st.session_state.pop("logout_in_progress", None)
+
+
+def logout_current_user():
+    cookie_token = get_session_token_from_cookie()
+    if cookie_token:
+        revoke_session_token(cookie_token)
+
+    clear_session_state()
+    st.session_state["logout_in_progress"] = True
+    st.rerun()
 
 
 def initialize_workspace(user):
@@ -564,87 +910,113 @@ st.title("Agentic Chatbot")
 
 with st.sidebar:
 
-    st.markdown(f"**{auth_user.get('full_name', '')}**")
-    st.caption(auth_user.get("email", ""))
-
-    if st.button(
-        "Logout",
-        key="logout_button",
-        use_container_width=True
-    ):
-        cookie_token = get_session_token_from_cookie()
-        if cookie_token:
-            revoke_session_token(cookie_token)
-
-        clear_session_state()
-        st.session_state["logout_in_progress"] = True
-        st.rerun()
-
-    st.divider()
-
-    col1, col2 = st.columns([5, 1])
-
-    with col1:
-        st.markdown("### My Conversations")
-
-    with col2:
+    with st.container(key="sidebar_actions"):
 
         if st.button(
-            "✎",
-            help="Create New Chat",
-            key="new_chat"
+            "New conversation",
+            key="new_chat",
+            icon=":material/edit_square:",
+            type="primary",
+            use_container_width=True,
         ):
 
             reset_chat()
             st.rerun()
 
-    st.divider()
+    with st.container(key="sidebar_conversations"):
 
-    # Display conversations
-    for thread_id in reversed(
-        st.session_state["chat_threads"]
-    ):
-
-        title = chat_title(user_id, thread_id)
-
-        is_active = (
-            thread_id == st.session_state["thread_id"]
+        st.markdown(
+            '<div class="sidebar-section-title">Your conversations</div>',
+            unsafe_allow_html=True,
         )
 
-        col1, col2 = st.columns([5, 1])
+        # Display conversations
+        for thread_id in reversed(
+            st.session_state["chat_threads"]
+        ):
 
-        # Conversation button
-        with col1:
+            title = chat_title(user_id, thread_id)
+
+            is_active = (
+                thread_id == st.session_state["thread_id"]
+            )
+
+            col_title, col_delete = st.columns(
+                [6, 1],
+                gap="small",
+                vertical_alignment="center",
+            )
+
+            # Conversation button
+            with col_title:
+
+                if st.button(
+                    title,
+                    key=f"thread_{thread_id}",
+                    use_container_width=True,
+                    type="primary" if is_active else "secondary"
+                ):
+
+                    st.session_state["thread_id"] = thread_id
+
+                    st.session_state["message_history"] = (
+                        load_conversation(user_id, thread_id)
+                    )
+
+                    st.rerun()
+
+            # Delete button
+            with col_delete:
+
+                if st.button(
+                    "🗑️",
+                    key=f"delete_{thread_id}",
+                    help="Delete conversation",
+                    use_container_width=True,
+                ):
+
+                    st.session_state["pending_delete_thread"] = thread_id
+
+                    st.session_state["pending_delete_title"] = title
+
+                    st.rerun()
+
+    full_name = (auth_user.get("full_name") or "Account").strip()
+    email = auth_user.get("email", "")
+    initial = (full_name[:1] or "U").upper()
+    initial_css = (
+        initial.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", " ")
+    )
+
+    with st.container(key="sidebar_account"):
+        st.markdown(
+            f"""<style>
+            section[data-testid="stSidebar"] .st-key-account_menu
+            button[data-testid="stPopoverButton"]::before {{
+                content: "{initial_css}";
+            }}
+            </style>""",
+            unsafe_allow_html=True,
+        )
+
+        with st.popover(
+            full_name,
+            key="account_menu",
+            use_container_width=True,
+        ):
+            st.markdown(f"**{html.escape(full_name)}**")
+            st.caption(email)
+            st.divider()
 
             if st.button(
-                title,
-                key=f"thread_{thread_id}",
+                "Logout",
+                key="logout_button",
+                icon=":material/logout:",
                 use_container_width=True,
-                type="primary" if is_active else "secondary"
             ):
-
-                st.session_state["thread_id"] = thread_id
-
-                st.session_state["message_history"] = (
-                    load_conversation(user_id, thread_id)
-                )
-
-                st.rerun()
-
-        # Delete button
-        with col2:
-
-            if st.button(
-                "🗑️",
-                key=f"delete_{thread_id}",
-                help="Delete conversation"
-            ):
-
-                st.session_state["pending_delete_thread"] = thread_id
-
-                st.session_state["pending_delete_title"] = title
-
-                st.rerun()
+                logout_current_user()
 
 
 # --------------------------------------------------

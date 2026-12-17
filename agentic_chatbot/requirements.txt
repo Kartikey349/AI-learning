@@ -11,7 +11,7 @@ langgraph-checkpoint-postgres
 bcrypt
 psycopg[binary,pool]
 langchain-groq
-langchain-google-genai>=4.6.0
+google-genai
 pypdf
 python-dotenv
 langchain-tavily
