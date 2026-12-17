@@ -27,7 +27,6 @@ import uuid
 import os
 import tempfile
 from ingestion import ingest_pdf
-from vectorstore import get_embeddings
 
 
 # --------------------------------------------------
@@ -558,13 +557,6 @@ add_thread(st.session_state["thread_id"])
 # --------------------------------------------------
 
 st.title("Agentic Chatbot")
-
-if st.button("Prepare PDF processing"):
-    with st.spinner("Loading embedding model..."):
-        get_embeddings()
-
-    st.success("Embedding model ready. You can upload PDFs now.")
-
 
 # --------------------------------------------------
 # SIDEBAR

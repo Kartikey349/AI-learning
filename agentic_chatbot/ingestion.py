@@ -17,34 +17,58 @@ from qdrant_client.models import (
     PayloadSchemaType
 )
 
-from vectorstore import COLLECTION_NAME, get_client, get_embeddings
+from vectorstore import (
+    COLLECTION_NAME,
+    GEMINI_EMBEDDING_DIMENSION,
+    get_client,
+    get_embeddings,
+)
 
 BATCH_SIZE = 32
+PAYLOAD_INDEX_FIELDS = (
+    "metadata.thread_id",
+    "metadata.user_id",
+    "metadata.doc_id",
+)
 
 
 def create_collection():
     client = get_client()
+    existing_payload_schema = {}
 
     if not client.collection_exists(COLLECTION_NAME):
         client.create_collection(
             collection_name=COLLECTION_NAME,
             vectors_config=VectorParams(
-                size=384,
+                size=GEMINI_EMBEDDING_DIMENSION,
                 distance=Distance.COSINE
             )
         )
+    else:
+        collection_info = client.get_collection(COLLECTION_NAME)
+        existing_payload_schema = collection_info.payload_schema or {}
+        vectors = collection_info.config.params.vectors
+        if isinstance(vectors, dict):
+            vectors = next(iter(vectors.values()), None)
+        size = (
+            vectors.get("size")
+            if isinstance(vectors, dict)
+            else getattr(vectors, "size", None)
+        )
+        if size is not None and size != GEMINI_EMBEDDING_DIMENSION:
+            raise RuntimeError(
+                f"Qdrant collection '{COLLECTION_NAME}' has dimension {size}, "
+                f"expected {GEMINI_EMBEDDING_DIMENSION}. Use a new versioned "
+                "collection instead of mixing embedding models."
+            )
 
-    client.create_payload_index(
-        collection_name=COLLECTION_NAME,
-        field_name="metadata.thread_id",
-        field_schema=PayloadSchemaType.KEYWORD
-    )
-
-    client.create_payload_index(
-        collection_name=COLLECTION_NAME,
-        field_name="metadata.user_id",
-        field_schema=PayloadSchemaType.KEYWORD
-    )
+    for field_name in PAYLOAD_INDEX_FIELDS:
+        if field_name not in existing_payload_schema:
+            client.create_payload_index(
+                collection_name=COLLECTION_NAME,
+                field_name=field_name,
+                field_schema=PayloadSchemaType.KEYWORD
+            )
 
 
 def ingest_pdf(
