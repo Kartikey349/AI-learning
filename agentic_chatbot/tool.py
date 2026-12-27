@@ -3,6 +3,7 @@ from langchain_core.tools import tool
 from retriever import get_retriever
 from langchain_core.runnables import RunnableConfig
 from thread_store import user_owns_thread
+from safe_calculator import safe_calculate
 
 import requests
 import math
@@ -32,35 +33,21 @@ search_tool = TavilySearch(
 @tool
 def calculator(exp: str) -> str:
     """
-    Useful for mathematical calculations.
-    use it at every doable mathematics expression.
+    Safely evaluate mathematical expressions.
 
-    Input should be a valid mathematical expression.
-    Examples: 2+2, math.sqrt(16), 10*5
+    Examples:
+    2+2
+    sqrt(16)
+    10*5
+    2**8
+    round(3.14159, 2)
     """
 
     try:
-        allowed = {
-            "math": math,
-            "abs": abs,
-            "round": round,
-            "min": min,
-            "max": max,
-            "sum": sum
-        }
+        return str(safe_calculate(exp))
 
-        result = eval(
-            exp,
-            {"__builtins__": {}},
-            allowed
-        )
-
-        return str(result)
-
-    except Exception as e:
-        return f"Calculation error: {str(e)}"
-
-
+    except Exception:
+        return "Invalid or unsupported mathematical expression."
 # --------------------------------
 # STOCK PRICE
 # --------------------------------

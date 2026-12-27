@@ -400,6 +400,28 @@ st.markdown("""
         color: #ffffff;
     }
 
+    [class*="st-key-assistant_toggle_"] button,
+    button[class*="st-key-assistant_toggle_"] {
+        min-height: 26px;
+        height: 26px;
+        padding: 0 4px;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        box-shadow: none;
+        color: #9a9aa2;
+        font-size: 12px;
+        font-weight: 500;
+        justify-content: flex-start;
+        gap: 0.15rem;
+    }
+
+    [class*="st-key-assistant_toggle_"] button:hover,
+    button[class*="st-key-assistant_toggle_"]:hover {
+        background: rgba(255, 255, 255, 0.06);
+        color: #ececf1;
+    }
+
     </style>
 """, unsafe_allow_html=True)
 
@@ -468,9 +490,13 @@ def process_uploaded_file(uploaded_file, thread_id, user_id):
 
 def load_conversation(user_id, thread_id):
 
-    state = chatbot.get_state(
-        get_thread_config(user_id, thread_id)
-    )
+    try:
+        state = chatbot.get_state(
+            get_thread_config(user_id, thread_id)
+        )
+
+    except PermissionError:
+        return []
 
     messages = state.values.get("messages", [])
 
@@ -526,9 +552,13 @@ def load_conversation(user_id, thread_id):
 
 def chat_title(user_id, thread_id):
 
-    state = chatbot.get_state(
-        get_thread_config(user_id, thread_id)
-    )
+    try:
+        state = chatbot.get_state(
+            get_thread_config(user_id, thread_id)
+        )
+
+    except PermissionError:
+        return "New Chat"
 
     messages = state.values.get("messages", [])
 
@@ -538,7 +568,6 @@ def chat_title(user_id, thread_id):
             return get_message_content(message)[:30]
 
     return "New Chat"
-
 
 # --------------------------------------------------
 # AUTHENTICATION UI
@@ -1031,7 +1060,14 @@ if st.session_state.get("pending_delete_thread"):
 # DISPLAY CONVERSATION HISTORY
 # --------------------------------------------------
 
-for message in st.session_state["message_history"]:
+if "collapsed_assistant_messages" not in st.session_state:
+    st.session_state["collapsed_assistant_messages"] = {}
+
+collapsed_assistant_messages = st.session_state["collapsed_assistant_messages"]
+
+for message_index, message in enumerate(
+    st.session_state["message_history"]
+):
 
     with st.chat_message(message["role"]):
 
@@ -1055,7 +1091,53 @@ for message in st.session_state["message_history"]:
                                 f"✓ Used **{event['name']}**"
                             )
 
-        st.markdown(message["content"])
+            message_state_key = (
+                f"{st.session_state['thread_id']}:{message_index}"
+            )
+
+            is_collapsed = bool(
+                collapsed_assistant_messages.get(
+                    message_state_key,
+                    False
+                )
+            )
+
+            if is_collapsed:
+                st.html(
+                    f"""<style>
+                    .st-key-assistant_body_{message_index} {{
+                        max-height: 5.4rem;
+                        overflow: hidden;
+                    }}
+                    </style>"""
+                )
+
+            with st.container(key=f"assistant_body_{message_index}"):
+                st.markdown(message["content"])
+
+            if st.button(
+                "Show more" if is_collapsed else "Show less",
+                key=f"assistant_toggle_{message_index}",
+                icon=(
+                    ":material/expand_more:"
+                    if is_collapsed
+                    else ":material/expand_less:"
+                ),
+                type="tertiary",
+            ):
+
+                if is_collapsed:
+                    collapsed_assistant_messages.pop(
+                        message_state_key,
+                        None
+                    )
+                else:
+                    collapsed_assistant_messages[message_state_key] = True
+
+                st.rerun()
+
+        else:
+            st.markdown(message["content"])
 
 
 # --------------------------------------------------
@@ -1072,6 +1154,22 @@ user_input = st.chat_input(
 if user_input:
     prompt = user_input.text or ""
     uploaded_files = user_input.files
+
+    if prompt or uploaded_files:
+        try:
+            register_thread(
+                user_id,
+                st.session_state["thread_id"]
+            )
+
+            get_thread_config(
+                user_id,
+                st.session_state["thread_id"]
+            )
+
+        except Exception:
+            st.error("Could not access this conversation.")
+            st.stop()
 
     # --------------------------------------------------
     # PROCESS UPLOADED FILES
@@ -1290,3 +1388,5 @@ if user_input:
             "activity": activity.copy()
 
         })
+
+        st.rerun()

@@ -48,7 +48,12 @@ TOOL USAGE:
 - You may use multiple tools if necessary.
 """
 
-llm = ChatGroq(model="openai/gpt-oss-120b", api_key=os.getenv("GROQ_API_KEY"))
+llm = ChatGroq(
+    model="openai/gpt-oss-120b",
+    api_key=os.getenv("GROQ_API_KEY"),
+    timeout=30,
+    max_retries=2,
+)
 
 
 class ChatState(TypedDict):
@@ -99,16 +104,20 @@ chatbot = graph.compile(checkpointer=checkpoint)
 def make_thread_key(user_id: str, thread_id: str) -> str:
     return f"{user_id}:{thread_id}"
 
-
 def get_thread_config(user_id: str, thread_id: str) -> dict:
+
+    if not user_owns_thread(user_id, thread_id):
+        raise PermissionError("Unauthorized conversation")
+
     return {
+        "recursion_limit": 12,
+
         "configurable": {
             "thread_id": make_thread_key(user_id, thread_id),
             "user_id": user_id,
             "chat_thread_id": thread_id,
         }
     }
-
 
 def register_thread(user_id: str, thread_id: str) -> None:
     add_user_thread(user_id, thread_id)
