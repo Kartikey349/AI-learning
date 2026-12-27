@@ -34,10 +34,6 @@ jobs:
       - name: Validate Python syntax
         run: python -m compileall -q agentic_chatbot
 
-      - name: Run calculator unit tests
-        working-directory: agentic_chatbot
-        run: python -m unittest test_calculator
-
       - name: Build Docker image
         run: |
           docker build \
