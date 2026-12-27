@@ -1,0 +1,33 @@
+name: Agentic Chatbot CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agentic_chatbot/**'
+      - '.github/workflows/ci.yml'
+
+  pull_request:
+    branches: [main]
+    paths:
+      - 'agentic_chatbot/**'
+      - '.github/workflows/ci.yml'
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Validate Python syntax
+        run: python -m compileall -q agentic_chatbot
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t agentic-chatbot:ci \
+            ./agentic_chatbot
